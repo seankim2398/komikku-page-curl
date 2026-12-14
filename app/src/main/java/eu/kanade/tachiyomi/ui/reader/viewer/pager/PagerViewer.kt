@@ -165,6 +165,14 @@ abstract class PagerViewer(
             val showOnStart = config.navigationOverlayOnStart || config.forceNavigationOverlay
             activity.binding.navigationOverlay.setNavigation(config.navigator, showOnStart)
         }
+
+        // KMK -->
+        pager.isPageCurlMirrored = this is R2LPagerViewer
+        pager.isPageCurlEnabled = config.usePageCurl
+        config.pageCurlChangedListener = { enabled ->
+            pager.isPageCurlEnabled = enabled
+        }
+        // KMK <--
     }
 
     override fun destroy() {

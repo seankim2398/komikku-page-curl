@@ -59,6 +59,11 @@ class PagerConfig(
 
     var landscapeZoomScaleType = LandscapeZoomScaleType.FIT
         private set
+
+    var usePageCurl = false
+        private set
+
+    var pageCurlChangedListener: ((Boolean) -> Unit)? = null
     // KMK <--
 
     // SY -->
@@ -191,6 +196,12 @@ class PagerConfig(
             .register(
                 { landscapeZoomScaleType = it },
                 { imagePropertyChangedListener?.invoke() },
+            )
+
+        readerPreferences.pageCurlPager
+            .register(
+                { usePageCurl = it },
+                { pageCurlChangedListener?.invoke(it) },
             )
         // KMK <--
 

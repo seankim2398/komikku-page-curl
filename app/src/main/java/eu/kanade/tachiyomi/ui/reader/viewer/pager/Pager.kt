@@ -1,10 +1,14 @@
 package eu.kanade.tachiyomi.ui.reader.viewer.pager
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Parcelable
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import androidx.viewpager.widget.DirectionalViewPager
 import eu.kanade.tachiyomi.ui.reader.viewer.GestureDetectorWithLongTap
 
@@ -40,6 +44,132 @@ open class Pager(
     }
     // SY <--
 
+    // KMK -->
+    private val isHorizontalPager = isHorizontal
+
+    /**
+     * Whether page turns are drawn as a page curl instead of a slide. Only applies to horizontal
+     * pagers.
+     */
+    var isPageCurlEnabled = false
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    /**
+     * Whether the book is read right to left, so the spine is on the right side of the screen.
+     */
+    var isPageCurlMirrored = false
+
+    private val pageCurlRenderer = PageCurlRenderer()
+    private var curlScrollOffset = 0f
+    private var curlFromBottom = true
+    private var curlTouchDownY = 0f
+    private var curlDragDy = 0f
+    private var isCurlTouching = false
+    private var curlDrawingTime = 0L
+
+    private val curlPageDrawer = PageCurlRenderer.PageDrawer { canvas, page ->
+        canvas.translate(-page.left.toFloat(), -page.top.toFloat())
+        drawChild(canvas, page, curlDrawingTime)
+    }
+
+    override fun onPageScrolled(position: Int, offset: Float, offsetPixels: Int) {
+        super.onPageScrolled(position, offset, offsetPixels)
+        curlScrollOffset = offset
+        if (offset == 0f && !isCurlTouching) {
+            curlDragDy = 0f
+        }
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        if (!drawPageCurl(canvas)) {
+            super.dispatchDraw(canvas)
+        }
+    }
+
+    /**
+     * Draws the two pages currently visible during a page turn as a page curl.
+     *
+     * @return false if the curl wasn't drawn and the default slide should be drawn instead.
+     */
+    private fun drawPageCurl(canvas: Canvas): Boolean {
+        if (!isPageCurlEnabled || !isHorizontalPager) return false
+        val offset = curlScrollOffset
+        if (offset <= 0f || offset >= 1f) return false
+
+        // Find the page covering the left edge of the screen and the one coming in on the right
+        val viewLeft = scrollX
+        val viewRight = scrollX + width
+        var leftPage: View? = null
+        var rightPage: View? = null
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child.visibility != View.VISIBLE) continue
+            if (child.left <= viewLeft && child.right > viewLeft) {
+                leftPage = child
+            } else if (child.left > viewLeft && child.left < viewRight) {
+                rightPage = child
+            }
+        }
+        if (leftPage == null || rightPage == null) return false
+
+        // Left to right: the left page is turned over to reveal the right one.
+        // Right to left: the right page is turned over (towards the right) to reveal the left one.
+        val progress = if (isPageCurlMirrored) 1f - offset else offset
+        val topPage = if (isPageCurlMirrored) rightPage else leftPage
+        val underPage = if (isPageCurlMirrored) leftPage else rightPage
+
+        curlDrawingTime = drawingTime
+        val saveCount = canvas.save()
+        // dispatchDraw's canvas is in scrolled content coordinates; switch to screen coordinates
+        canvas.translate(scrollX.toFloat(), scrollY.toFloat())
+        val drawn = pageCurlRenderer.draw(
+            canvas = canvas,
+            width = width.toFloat(),
+            height = height.toFloat(),
+            progress = progress,
+            fromBottom = curlFromBottom,
+            dragDy = curlDragDy,
+            mirrored = isPageCurlMirrored,
+            paperColor = resolvePaperColor(),
+            density = resources.displayMetrics.density,
+            topPage = topPage,
+            underPage = underPage,
+            drawer = curlPageDrawer,
+        )
+        canvas.restoreToCount(saveCount)
+        return drawn
+    }
+
+    /**
+     * The reader background color, used as the paper color of the turning sheet.
+     */
+    private fun resolvePaperColor(): Int {
+        var view: View? = this
+        while (view != null) {
+            val color = (view.background as? ColorDrawable)?.color
+            if (color != null && Color.alpha(color) == 0xFF) return color
+            view = view.parent as? View
+        }
+        return Color.WHITE
+    }
+
+    private fun trackCurlTouch(ev: MotionEvent) {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                isCurlTouching = true
+                curlFromBottom = ev.y >= height / 2f
+                curlTouchDownY = ev.y
+                curlDragDy = 0f
+            }
+            MotionEvent.ACTION_MOVE -> curlDragDy = ev.y - curlTouchDownY
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> isCurlTouching = false
+        }
+    }
+    // KMK <--
+
     /**
      * Gesture listener that implements tap and long tap events.
      */
@@ -71,6 +201,9 @@ open class Pager(
      * Dispatches a touch event.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        // KMK -->
+        trackCurlTouch(ev)
+        // KMK <--
         val handled = super.dispatchTouchEvent(ev)
         if (isGestureDetectorEnabled) {
             gestureDetector.onTouchEvent(ev)

@@ -174,6 +174,13 @@ private fun PagerViewerSettings(screenModel: ReaderSettingsScreenModel) {
         pref = screenModel.preferences.pageTransitionsPager,
     )
 
+    // KMK -->
+    CheckboxItem(
+        label = stringResource(KMR.strings.pref_page_curl),
+        pref = screenModel.preferences.pageCurlPager,
+    )
+    // KMK <--
+
     CheckboxItem(
         label = stringResource(SYMR.strings.invert_double_pages),
         pref = screenModel.preferences.invertDoublePages,

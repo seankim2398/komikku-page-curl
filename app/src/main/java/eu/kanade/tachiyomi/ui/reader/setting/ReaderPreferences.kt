@@ -24,6 +24,10 @@ class ReaderPreferences(
     val pageTransitionsWebtoon: Preference<Boolean> = preferenceStore.getBoolean("pref_enable_transitions_webtoon_key", true)
     // SY <--
 
+    // KMK -->
+    val pageCurlPager: Preference<Boolean> = preferenceStore.getBoolean("pref_page_curl_pager", false)
+    // KMK <--
+
     val flashOnPageChange: Preference<Boolean> = preferenceStore.getBoolean("pref_reader_flash", false)
 
     val flashDurationMillis: Preference<Int> = preferenceStore.getInt("pref_reader_flash_duration", MILLI_CONVERSION)
