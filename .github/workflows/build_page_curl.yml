@@ -1,0 +1,48 @@
+name: Build page curl test APK
+
+on:
+  push:
+    branches:
+      - feat/page-curl
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build preview APK
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Clone repo
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version-file: .github/.java-version
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # Reports formatting problems without blocking the test build
+      - name: Check code format
+        continue-on-error: true
+        run: ./gradlew spotlessCheck
+
+      # Preview builds are signed with the debug key, so the APK installs as-is.
+      # It installs as a separate app (app.komikku.beta) next to regular Komikku.
+      - name: Build APK
+        run: ./gradlew assemblePreview
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: komikku-page-curl
+          path: app/build/outputs/apk/preview/*universal*.apk
